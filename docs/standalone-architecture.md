@@ -1,37 +1,27 @@
-# Standalone Android architecture — v0.4
+# Standalone Android architecture — v0.5
 
-## Runtime data flow
+## Runtime flow
+1. MediaProjection captures the screen after explicit Android consent.
+2. Bundled ML Kit text recognition runs on-device and returns OCR text plus line bounding boxes.
+3. `ClimbScreenParser` detects the draft phase, action counter, actor label, visible Icon names, and the user-side accent color.
+4. For each OCR line containing a known Icon name in the picker region, the parser samples a portrait patch above the label and records average luminance/saturation.
+5. `AutoDraftTracker` detects an action-counter transition. It requires at least five previously visible Icon names and at least four current names as the before/after evidence gate. Keep the `All` picker filter selected where possible. It compares the old and new visible Icon sets and portrait metrics. A unique disappeared/dimmed Icon must persist across two OCR samples before it emits a confirmed action.
+6. The overlay records the action only if it matches the expected local action number and phase. It then recalculates recommendations immediately.
+7. If the Icon change is ambiguous, the counter jumps, or the local log is out of sync, the tracker reports the reason and pauses recommendations rather than guessing.
 
-1. Android MediaProjection captures the screen only after the user approves the system prompt.
-2. Google ML Kit bundled text recognition reads the captured frame on the phone.
-3. `ClimbScreenParser` detects the draft/tactics screen labels and 20-action counter.
-4. The user manually confirms each pick or ban in the overlay. OCR-visible hero names are not yet treated as proof of a confirmed selection.
-5. `LocalClimbEngine` loads `heroes_patch_5_1.json` from the APK assets and calculates pick/ban candidate rankings or a provisional doctrine recommendation locally.
-6. The overlay displays the analysis. No network request is made.
+## Blue/Red side
+`ClimbScreenParser` locates the OCR line containing `You` and samples a narrow inner accent strip on the left edge of that team panel, avoiding the adjacent outer border. The supplied screenshot shows a blue accent for the top user panel and a red accent for the lower opponent panel. The detector requires a minimum number of colored pixels and a dominant-color confidence threshold. `SideDetectionStabilizer` requires two consistent high-confidence OCR samples before accepting or changing the side; a weak sample does not erase the last confirmed side. Manual override is retained if the detector cannot confidently classify the side. During capture, the overlay rectangle is masked so OCR does not read the assistant itself; keep it collapsed while the picker is in view to avoid hiding hero cards.
 
 ## What is bundled
+- `assets/heroes_patch_5_1.json`: 40 Icons and source workbook fields.
+- `ClimbScreenParser.kt`: Climb-specific text, geometry and pixel-color parsing.
+- `AutoDraftTracker.kt`: conservative action transition and candidate confirmation state machine.
+- `SideDetectionStabilizer.kt`: two-frame Blue/Red confidence confirmation.
+- `DraftState.kt`: validates expected action number, ban/pick phase, duplicate Icons and per-side action limits.
+- `LocalClimbEngine.kt`: offline pick/ban rankings and provisional doctrine analysis.
+- ML Kit Latin text-recognition model dependency.
 
-- `assets/heroes_patch_5_1.json`: 40 Icons and all workbook fields.
-- `LocalClimbEngine.kt`: Kotlin port of the provisional Python scoring logic.
-- ML Kit text-recognition model dependency.
+## Limits and calibration
+The user's supplied screenshot shows the live initial ban screen but not a post-ban/post-pick result. Therefore the current automatic Icon-state detector is a prototype heuristic based on disappearance or strong portrait dimming. It is not a trained visual classifier and is not yet validated against Climb's selected-state appearance. It must be tested against actual post-ban and post-pick screenshots before being considered reliable. Ambiguous frames do not create draft actions.
 
-## What is intentionally not included at runtime
-
-- Python, FastAPI, Uvicorn, or a local web server.
-- OpenAI API calls or a generative language model.
-- Internet permission in the Android manifest.
-
-The Python backend remains in the repository so the scoring behavior can be tested and extended by developers; it is not packaged into or called by the Android app.
-
-## Recommendation semantics
-
-The displayed scores are heuristic rankings built from the Patch 5.1 workbook's win-rate samples, tier, draft priority, roles, and composition attributes. They are not win probabilities. The workbook has no direct matchup matrix and no historical draft-by-draft opponent records, so the enemy candidate list is not a calibrated next-pick prediction.
-
-## Next engineering milestones
-
-1. Capture real post-selection screenshots and build visual confirmation for picked/banned states.
-2. Automatically synchronize confirmed OCR events with the draft state, with a manual correction mechanism.
-3. Collect complete draft histories (side, action order, picks, bans, opponent, result) rather than only match results.
-4. Calibrate opponent candidate probabilities only after adequate draft-level data is available.
-5. Add player-specific attributes/proficiencies and tactical control optimization when those data are supplied.
-6. Profile CPU, memory, battery and game frame-rate impact on the actual itel P70.
+The app should start observing before action 1. It cannot infer earlier actions if it joins mid-draft based on the currently available screenshots. Recommendations are relative workbook-based heuristics, not probability estimates. The app does not click or control the game.

@@ -3,7 +3,7 @@ package com.climbcoach.app
 enum class Actor { US, THEM }
 data class DraftAction(val actor: Actor, val icon: String)
 
-/** Manually confirmed draft. OCR never adds to it. */
+/** Confirmed draft state; manual and high-confidence automatic observations use the same validator. */
 class DraftState {
     private val log = mutableListOf<DraftAction>()
     val actions: List<DraftAction> get() = log
@@ -22,6 +22,17 @@ class DraftState {
         if (done >= seg.count() / 2) return "That side has no $nextType left in this phase"
         log.add(DraftAction(actor, icon))
         return null
+    }
+
+    /** Record an OCR-confirmed action only when it is the next expected draft step. */
+    fun recordObserved(actionNumber: Int, actor: Actor, actionType: String, icon: String): String? {
+        if (actionNumber != log.size + 1) {
+            return "Observed action $actionNumber, but the local draft expects ${log.size + 1}. Resync is required."
+        }
+        if (actionType != nextType) {
+            return "Observed $actionType at action $actionNumber, but the rules expect $nextType. No action was recorded."
+        }
+        return record(actor, icon)
     }
     fun undo() { if (log.isNotEmpty()) log.removeAt(log.lastIndex) }
     fun clear() = log.clear()

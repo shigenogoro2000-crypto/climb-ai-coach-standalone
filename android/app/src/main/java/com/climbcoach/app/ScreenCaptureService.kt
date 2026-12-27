@@ -48,6 +48,8 @@ class ScreenCaptureService : Service() {
     private var worker: HandlerThread? = null
     private var recognizer: TextRecognizer? = null
     private var parser: ClimbScreenParser? = null
+    private val autoTracker = AutoDraftTracker()
+    private val sideStabilizer = SideDetectionStabilizer(requiredSamples = 2, minimumConfidence = 0.76f)
     @Volatile private var recognitionInFlight = false
     private var lastRecognitionAt = 0L
     private var lastPublishedSignature = ""
@@ -148,17 +150,36 @@ class ScreenCaptureService : Service() {
             val input = InputImage.fromBitmap(bitmap, 0)
             textRecognizer.process(input)
                 .addOnSuccessListener { result ->
-                    val observation = parser?.parse(result.text) ?: return@addOnSuccessListener
-                    val signature = observation.signature()
-                    if (signature != lastPublishedSignature) {
+                    val ocrLines = result.textBlocks.flatMap { block ->
+                        block.lines.mapNotNull { line ->
+                            val bounds = line.boundingBox ?: return@mapNotNull null
+                            OcrLineBox(line.text, bounds.left, bounds.top, bounds.right, bounds.bottom)
+                        }
+                    }
+                    val observation = parser?.parse(result.text, ocrLines, bitmap) ?: return@addOnSuccessListener
+                    val trackerUpdate = autoTracker.observe(observation)
+                    val stableSide = sideStabilizer.observe(observation.detectedSide, observation.sideConfidence)
+                    val update = trackerUpdate.copy(
+                        detectedSide = stableSide?.first,
+                        sideConfidence = stableSide?.second ?: 0f
+                    )
+                    val confirmedKey = update.confirmed?.let {
+                        "${it.actionNumber}:${it.actor}:${it.type}:${it.icon}"
+                    }.orEmpty()
+                    val signature = listOf(
+                        observation.signature(), update.detectedSide.orEmpty(),
+                        update.status, confirmedKey
+                    ).joinToString("|")
+                    if (signature != lastPublishedSignature || update.confirmed != null) {
                         lastPublishedSignature = signature
-                        publishObservation(observation)
+                        publishObservation(observation, update)
                     }
                 }
                 .addOnFailureListener { error ->
                     Log.w(TAG, "On-device text recognition failed", error)
                 }
                 .addOnCompleteListener {
+                    if (!bitmap.isRecycled) bitmap.recycle()
                     recognitionInFlight = false
                 }
         } catch (error: Exception) {
@@ -168,15 +189,26 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun publishObservation(observation: ClimbScreenObservation) {
+    private fun publishObservation(observation: ClimbScreenObservation, trackerUpdate: AutoDraftUpdate) {
+        val confirmed = trackerUpdate.confirmed
         val update = Intent(OverlayService.ACTION_OBSERVATION_UPDATED)
             .setPackage(packageName)
             .putExtra(OverlayService.EXTRA_SUMMARY, observation.dashboardSummary())
             .putExtra(OverlayService.EXTRA_SCREEN, observation.screen)
             .putExtra(OverlayService.EXTRA_NUMBER, observation.actionNumber ?: 0)
             .putExtra(OverlayService.EXTRA_ACTION, observation.actorAction ?: "")
+            .putExtra(OverlayService.EXTRA_SIDE, trackerUpdate.detectedSide ?: "")
+            .putExtra(OverlayService.EXTRA_SIDE_CONFIDENCE, trackerUpdate.sideConfidence)
+            .putExtra(OverlayService.EXTRA_AUTO_STATUS, trackerUpdate.status)
+        if (confirmed != null) {
+            update.putExtra(OverlayService.EXTRA_CONFIRMED_ACTION_NUMBER, confirmed.actionNumber)
+            update.putExtra(OverlayService.EXTRA_CONFIRMED_ACTOR, confirmed.actor.name)
+            update.putExtra(OverlayService.EXTRA_CONFIRMED_TYPE, confirmed.type)
+            update.putExtra(OverlayService.EXTRA_CONFIRMED_ICON, confirmed.icon)
+            update.putExtra(OverlayService.EXTRA_CONFIDENCE, confirmed.confidence)
+        }
         sendBroadcast(update)
-        Log.i(TAG, "Screen recognized: ${observation.screen}; OCR chars=${observation.rawText.length}; sampled frames=$frameCount")
+        Log.i(TAG, "Screen recognized: ${observation.screen}; side=${trackerUpdate.detectedSide}; confirmed=${confirmed?.icon}; OCR chars=${observation.rawText.length}; sampled frames=$frameCount")
     }
 
     private fun createNotificationChannel() {
@@ -191,6 +223,7 @@ class ScreenCaptureService : Service() {
         imageReader?.close()
         projection?.stop()
         recognizer?.close()
+        autoTracker.reset()
         worker?.quitSafely()
         super.onDestroy()
     }

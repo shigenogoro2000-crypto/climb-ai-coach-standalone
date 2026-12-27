@@ -10,6 +10,7 @@ Visible anchors:
 - `Your ban` — the current user action is a ban.
 - A countdown (`39s`) is visible.
 - The active player panel shows the user's side and a `Banning` status; the opposing panel shows a `Bot` participant in this example.
+- The left accent beside the `You` panel is blue in the supplied screenshot; the opponent panel accent is red. The observer samples this strip to infer Blue/Red side with a confidence threshold and accepts the result only after two consistent reads.
 - The role labels are Frontline, Wildlands, Central, Flank and Guardian.
 - Role filters appear as All, FR, WI, CE, FL and GU.
 - Icon cards show an icon portrait, name and tier letter; visible names in this sample include Aegis, Titan, Thorn, Anchor, Bastion, Gorehorn, Colossus, Valkyr, Razor, Ember, Wraith, Ravage, Viper, Warg and Sylph.
@@ -20,8 +21,9 @@ Implementation consequences:
 - Use the visible `x/20` counter as the observed action index rather than reconstructing the actor order from assumptions.
 - Read the action label (`Your ban`, `Enemy ban`, `Your pick`, `Enemy pick`) and timer from the live screen.
 - A name appearing in the picker grid means it is visible/available in the UI; it is NOT proof that it was picked or banned.
-- Confirmed picks and bans require recognition of the selected-state UI after an action. This is not yet calibrated from the supplied images.
-- Blue/Red side identity is not unambiguously readable from this screenshot; ask the user to set their side or calibrate it from another screen.
+- The v0.5 observer compares the picker after the action counter advances and looks for one unique Icon name that disappears or one portrait that becomes strongly dimmed. It requires the same candidate across two consecutive OCR samples and rejects broad changes/scrolling. The final action 20/20 is handled by watching for a changed picker state while the counter remains at 20.
+- Keep the `All` filter selected, avoid scrolling, and keep the overlay collapsed during draft actions. No post-selection screenshot was supplied, so the selected-state heuristic is not yet calibrated or verified against the game's actual post-ban/post-pick appearance.
+- Blue/Red side is inferred from the sampled team-panel accent beside `You`; the manual override remains available if color evidence is insufficient.
 
 ## Team tactics screen
 

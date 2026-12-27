@@ -38,7 +38,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(5))
         }
         val subtitle = TextView(this).apply {
-            text = "Standalone draft observer · Android 0.4.0"
+            text = "Automatic draft observer · Android 0.5.0"
             textSize = 14f
             setTextColor(0xFF475569.toInt())
         }
@@ -57,11 +57,13 @@ class MainActivity : Activity() {
         content.addView(actionButton("Start observing", 0xFF166534.toInt()) { startObservation() }, marginParams(bottom = 8))
         content.addView(actionButton("Stop observing", 0xFF991B1B.toInt()) { stopObservation() }, marginParams(bottom = 18))
         content.addView(section("DASHBOARD"))
-        content.addView(infoCard("Draft recognition", "On-device OCR detects the 20-action draft counter, visible action label, countdown, and Icon names shown in the picker. You still confirm picks and bans on the panel."), marginParams(bottom = 10))
-        content.addView(infoCard("Local draft coach", "The bundled Patch 5.1 database and lightweight recommendation engine run offline. Enemy candidates are heuristic rankings, not calibrated probabilities. Draft-by-draft history is needed to learn opponent habits."), marginParams(bottom = 10))
+        content.addView(infoCard("Automatic draft recognition", "On-device OCR tracks the 1–20 counter and action label. After the counter advances, the observer compares visible Icon cards and requires one unique disappeared/dimmed Icon across two stable samples before recording the pick or ban. Ambiguous changes are not auto-recorded."), marginParams(bottom = 10))
+        content.addView(infoCard("Automatic Blue/Red detection", "The app samples the colored accent beside the team panel containing 'You' and requires two consistent high-confidence reads. The supplied screenshot shows blue and red team accents. If the color confidence is weak, use the manual side override in the expanded panel."), marginParams(bottom = 10))
+        content.addView(infoCard("Continuous local draft coach", "Every confidently confirmed action updates the local draft state and recalculates pick/ban recommendations. A mismatch or uncertain Icon pauses recommendations until tracking is resolved. Enemy candidates remain heuristic rankings, not calibrated probabilities."), marginParams(bottom = 10))
         content.addView(infoCard("Strategy coach", "After all five of your Icons are recorded, the app recommends a provisional doctrine from the team composition. The eleven individual tactics still need to be set by you in Climb."), marginParams(bottom = 10))
+        content.addView(infoCard("Best results", "Start observing before draft action 1/20 and keep the draft screen visible after every selection. If the observer cannot isolate exactly one changed Icon, it will pause rather than guess. The expanded panel includes a manual side override and correction controls."), marginParams(bottom = 10))
         content.addView(TextView(this).apply {
-            text = "Privacy: screen capture starts only after your explicit Android consent. OCR and draft/strategy analysis run on-device. No screenshots, OCR text, draft data, or API requests are sent to a server. The assistant never taps, bans, picks, or otherwise controls Climb."
+            text = "Privacy: screen capture starts only after your explicit Android consent. OCR and draft/strategy analysis run on-device. No screenshots, OCR text, draft data, or API requests are sent to a server. Pick/ban recognition is conservative: ambiguous UI changes pause auto-tracking instead of guessing. The assistant never taps, bans, picks, or otherwise controls Climb. Start observing from action 1 for automatic history synchronization."
             textSize = 12f
             setTextColor(0xFF64748B.toInt())
             setPadding(0, dp(18), 0, dp(12))
@@ -96,7 +98,7 @@ class MainActivity : Activity() {
         }
         startForegroundService(capture)
         startService(Intent(this, OverlayService::class.java))
-        statusText.text = "Status: observing. Open Climb, tap Expand on the panel and record each ban and pick."
+        statusText.text = "Status: observing. Open Climb and keep the live draft screen visible. The assistant will detect your side and track confirmed picks/bans when the screen change is unambiguous."
     }
 
     private fun stopObservation() {

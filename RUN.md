@@ -1,40 +1,39 @@
-# Climb AI Coach v0.4 — Standalone Android build
+# Climb AI Coach v0.5 — automatic standalone observer
 
-## What standalone means in this version
-- The 40-Icon Patch 5.1 database is bundled in the APK.
-- OCR uses the bundled on-device ML Kit Latin text-recognition model.
-- Draft rankings, enemy candidate rankings and the provisional doctrine suggestion run in Kotlin on the phone.
-- No server URL, API key, Python runtime, cloud service, or internet connection is required for these features.
-- The Python backend remains in this repository as a reference/test implementation only; the Android app does not call it.
+## Build using GitHub (no local terminal required)
+1. Upload the contents of the project folder to your repository, preserving `.github/workflows/build.yml` at the repository root.
+2. Open **Actions** and select **Build Climb AI Coach Automatic Observer APK**.
+3. Wait for the workflow run to finish successfully.
+4. Download artifact `climb-coach-auto-observer-apk`.
+5. Extract and install `app-debug.apk` on your Android phone.
 
-## Build the APK with GitHub (no local terminal required)
-1. Upload the contents of this project folder to your GitHub repository, preserving hidden `.github/workflows/build.yml`.
-2. Open the repository's **Actions** tab.
-3. Open **Build Climb AI Coach APK**. The workflow runs on each push to `main`; use **Run workflow** for a manual build.
-4. Download the `climb-coach-standalone-apk` artifact.
-5. Extract the artifact ZIP and install `app-debug.apk` on your Android phone.
-
-## Build with Android Studio
-1. Open the `android/` folder in Android Studio.
-2. Allow Gradle sync.
-3. Select the `app` run configuration and build a debug APK.
-
-## First use on the phone
+## First use
 1. Open Climb AI Coach.
-2. Grant **Display over other apps** when asked.
-3. Tap **Start observing** and approve Android's screen-capture prompt.
-4. Switch to Climb and expand the floating panel.
-5. Choose whether you are Blue or Red side.
-6. Confirm each ban/pick manually in the panel. The local engine recalculates advice after each confirmed entry.
+2. Grant **Display over other apps**.
+3. Tap **Start observing** and approve Android's screen capture prompt.
+4. Start observing before the first draft action (1/20).
+5. Open Climb's draft screen and keep it visible.
+6. Keep the assistant panel collapsed while the picker is visible so it does not mask hero cards; expand it between actions when you need more detail. The overlay masks its own rectangle in captured frames to avoid OCR reading itself.
 
-## Current limitations
-- Draft screen OCR detects phase/action labels, the 1–20 counter, timer and visible Icon names. It does not yet automatically confirm a picked or banned Icon. Confirm each action manually in the overlay.
-- Blue/Red side must be selected manually.
-- Recommendations are deterministic heuristics using the supplied Patch 5.1 dataset, not a generative LLM and not calibrated win probabilities.
-- There is no direct hero-vs-hero matchup table in the supplied workbook.
-- Opponent next-pick candidates are rankings from available hero/role data, not learned predictions. Match-result-only history is insufficient to learn precise drafting patterns.
-- The doctrine suggestion is provisional; the app does not automatically set the eleven in-game tactics controls.
-- Device performance, overlay behavior and screen capture still need testing on the exact itel P70 unit.
+## How automatic confirmation works
+- OCR reads the current draft counter, phase and actor label.
+- When the counter advances from N to N+1, the tracker compares the previous and current visible Icon picker states.
+- A candidate Icon must be the only previously visible name to disappear or the only portrait to become strongly dimmed.
+- The same candidate must be detected across two consecutive OCR frames.
+- Only then does the app record action N and recalculate recommendations.
+- If the change is ambiguous, the action is not recorded and the draft counter mismatch pauses recommendations. Use manual correction/undo/reset controls, or retry after returning to a recognizable draft screen.
 
-## Offline behavior
-After installation, the app's OCR and recommendation engine can operate without internet. Android's first-time APK installation is still required, and GitHub Actions needs internet to build the APK.
+## Blue/Red side detection
+The app locates the OCR label containing `You`, then samples the blue/red accent strip on the left edge of that player's team panel. It accepts a side only when enough colored pixels are found and one color dominates in two consecutive OCR samples. A manual side override remains available in the expanded overlay. This cue is based on the supplied 720x1600 screenshot and requires validation on the physical device.
+
+## Known limitations
+- Automatic Icon confirmation is experimental until verified against real post-ban and post-pick screens. It relies on picker-name disappearance or portrait dimming, not a trained image classifier. The final 20/20 pick is watched while the counter remains at 20; it still needs a visible post-selection frame to be recognized.
+- Starting after action 1 cannot reconstruct earlier actions automatically.
+- Prefer the `All` picker filter and avoid scrolling while a draft action is being confirmed. If the UI scrolls, filters change, multiple cards change, fewer than four Icon labels remain visible, or OCR is uncertain, the system pauses rather than guessing.
+- The supplied workbook does not contain hero-vs-hero win rates, player proficiency or full match-by-match drafts.
+- Recommendations use deterministic heuristics, not calibrated win probabilities or a generative LLM.
+- The app recommends; it does not interact with Climb or submit selections.
+- Performance, side detection and card-state thresholds need real-device testing on the itel P70.
+
+## Privacy and networking
+Screen capture begins only after explicit Android consent. OCR, side detection, Icon-state comparison and recommendations run locally. The Android app does not need a server URL, API key, Python backend or internet access.
