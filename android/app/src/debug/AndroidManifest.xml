@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only: allow http:// to a test server on your own Wi-Fi. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

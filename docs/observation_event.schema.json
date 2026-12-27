@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Climb screen observation event",
+  "type": "object",
+  "required": ["screen", "frame_timestamp"],
+  "properties": {
+    "screen": {"type": "string", "enum": ["home", "draft", "tactics", "match_result", "unknown"]},
+    "frame_timestamp": {"type": "string", "format": "date-time"},
+    "recognition_confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "phase": {"type": ["string", "null"], "enum": ["opening_bans", "first_picks", "second_bans", "final_picks", "complete", null]},
+    "draft_action_number": {"type": ["integer", "null"], "minimum": 1, "maximum": 20},
+    "draft_action_total": {"type": ["integer", "null"], "const": 20},
+    "actor_action_label": {"type": ["string", "null"], "enum": ["YOUR BAN", "ENEMY BAN", "YOUR PICK", "ENEMY PICK", null]},
+    "timer_seconds": {"type": ["integer", "null"], "minimum": 0},
+    "acting_side": {"type": ["string", "null"], "enum": ["blue", "red", null]},
+    "next_action_for_user": {"type": ["string", "null"], "enum": ["pick", "ban", null]},
+    "blue_picks": {"type": "array", "items": {"$ref": "#/$defs/recognizedIcon"}},
+    "red_picks": {"type": "array", "items": {"$ref": "#/$defs/recognizedIcon"}},
+    "bans": {"type": "array", "items": {"$ref": "#/$defs/recognizedIcon"}},
+    "visible_icon_names": {"type": "array", "description": "Names detected in the available-Icon picker; never automatically interpret these as picks or bans.", "items": {"type": "string"}},
+    "tactics_observed": {"type": "object", "description": "Only same-line label/value pairs from the collapsed tactics summary are treated as observed selected values.", "additionalProperties": {"type": "string"}},
+    "unresolved_text": {"type": "array", "items": {"type": "string"}},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "recognizedIcon": {
+      "type": "object",
+      "required": ["name", "confidence"],
+      "properties": {
+        "name": {"type": "string"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "is_confirmed": {"type": "boolean", "default": false}
+      }
+    }
+  }
+}
